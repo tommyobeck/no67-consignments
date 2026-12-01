@@ -10,6 +10,7 @@ import {
   type CompanySigner,
 } from "@/lib/agreement.ts";
 import { createDocument, type CreateState } from "../actions.ts";
+import { CustomerPicker, type CustomerOption } from "./formKit.tsx";
 
 type ItemDraft = {
   make: string;
@@ -42,7 +43,7 @@ const BASES: { id: CommissionBasis; label: string }[] = [
   { id: "bespoke", label: "Bespoke" },
 ];
 
-export function NewAgreementForm({ signer }: { signer: CompanySigner }) {
+export function NewAgreementForm({ signer, customers = [] }: { signer: CompanySigner; customers?: CustomerOption[] }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createDocument, {});
 
   const [ctype, setCtype] = useState<"individual" | "company">("individual");
@@ -130,6 +131,13 @@ export function NewAgreementForm({ signer }: { signer: CompanySigner }) {
       {/* 1. Consignor */}
       <section className="form-section">
         <h2 className="section-title">1. Consignor</h2>
+        <CustomerPicker
+          customers={customers}
+          onPick={(c) => {
+            setCtype(c.type);
+            setConsignor({ name: c.name, signatoryName: c.signatoryName, signatoryRole: c.signatoryRole, email: c.email, phone: c.phone, address: c.address });
+          }}
+        />
         <div className="pills" role="group" aria-label="Consigning as">
           <button type="button" className="pill" aria-pressed={ctype === "individual"} onClick={() => setCtype("individual")}>
             Private individual

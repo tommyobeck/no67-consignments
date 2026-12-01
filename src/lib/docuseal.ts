@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "./env.ts";
 import { DOC_TYPES, ROLES, isDocType, isOurSubmissionName, type DocType } from "./brand.ts";
-import type { DocSummary } from "./document.ts";
+import type { Customer, DocSummary } from "./document.ts";
 
 // Only the fields this app uses. Full reference: https://www.docuseal.com/docs/api
 export type SubmitterStatus = "completed" | "declined" | "opened" | "sent" | "awaiting";
@@ -78,6 +78,8 @@ export type CreateArgs = {
   ref: string;
   summary: DocSummary;
   party: { name: string; email: string };
+  /** Full contact details, saved so the person can be picked next time. */
+  contact: Customer;
   company: { name: string; email: string };
   /** The company signature is already typed on the document, so only the other party signs. */
   presigned: boolean;
@@ -105,7 +107,7 @@ export async function createAgreementSubmission(args: CreateArgs): Promise<{ sub
           email: args.party.email,
           external_id: `${args.ref}:party`,
           send_email: false,
-          metadata: { ...rest, facts: JSON.stringify(facts), kind: "party", ...(args.presigned ? { presigned: "yes" } : {}) },
+          metadata: { ...rest, facts: JSON.stringify(facts), contact: JSON.stringify(args.contact), kind: "party", ...(args.presigned ? { presigned: "yes" } : {}) },
         },
         ...(args.presigned
           ? []
@@ -145,6 +147,22 @@ export async function listAgreements(status?: SubmissionStatus): Promise<DsSubmi
   if (status) params.set("status", status);
   const out = await call<{ data: DsSubmission[] }>(`/submissions?${params.toString()}`);
   return out.data.filter((s) => isOurSubmissionName(s.name) && !s.archived_at);
+}
+
+/** Every document of ours, newest first, signed or not (up to maxPages × 100). */
+export async function listAllAgreements(maxPages = 5): Promise<DsSubmission[]> {
+  const out: DsSubmission[] = [];
+  let after: number | undefined;
+  for (let page = 0; page < maxPages; page++) {
+    const params = new URLSearchParams({ limit: "100" });
+    if (after) params.set("after", String(after));
+    const res = await call<{ data: DsSubmission[]; pagination?: { next?: number | null } }>(`/submissions?${params.toString()}`);
+    out.push(...res.data.filter((s) => isOurSubmissionName(s.name) && !s.archived_at));
+    const next = res.pagination?.next;
+    if (!next || res.data.length < 100) break;
+    after = next;
+  }
+  return out;
 }
 
 export async function getSubmitterBySlug(slug: string): Promise<DsSubmitter | null> {

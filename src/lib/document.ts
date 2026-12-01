@@ -46,6 +46,21 @@ export const partySchema = z.object({
 });
 export type Party = z.output<typeof partySchema>;
 
+/** Contact details saved with each document, so the person can be picked again next time. */
+export type Customer = {
+  type: "individual" | "company";
+  name: string;
+  signatoryName: string;
+  signatoryRole: string;
+  email: string;
+  phone: string;
+  address: string;
+};
+
+export function customerFromParty(p: Party): Customer {
+  return { type: p.type, name: p.name, signatoryName: p.signatoryName, signatoryRole: p.signatoryRole, email: p.email, phone: p.phone, address: p.address };
+}
+
 export function checkSignatory(party: Party, path: string, ctx: z.RefinementCtx) {
   if (party.type === "company" && !party.signatoryName) {
     ctx.addIssue({ code: "custom", path: [path, "signatoryName"], message: "Who is signing for the company?" });

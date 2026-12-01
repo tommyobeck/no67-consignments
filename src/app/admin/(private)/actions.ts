@@ -8,7 +8,7 @@ import { DOC_TYPES, isDocType, type DocType } from "@/lib/brand.ts";
 import { agreementSchema, buildAgreementHtml, summarise } from "@/lib/agreement.ts";
 import { buildPurchaseHtml, purchaseSchema, summarisePurchase } from "@/lib/purchase.ts";
 import { buildConfirmationHtml, confirmationSchema, summariseConfirmation } from "@/lib/confirmation.ts";
-import { makeReference, submissionName, type BuildOptions, type DocSummary } from "@/lib/document.ts";
+import { customerFromParty, makeReference, submissionName, type BuildOptions, type Customer, type DocSummary } from "@/lib/document.ts";
 import { archiveSubmission, createAgreementSubmission, getSubmission, partySigner, readSummary, signPageUrl } from "@/lib/docuseal.ts";
 import { sendSigningInvite } from "@/lib/email.ts";
 
@@ -30,6 +30,7 @@ type Built = {
   html: string;
   summary: DocSummary;
   party: { name: string; email: string };
+  contact: Customer;
   note: string;
 };
 
@@ -45,6 +46,7 @@ function build(docType: DocType, raw: unknown, ref: string, opts: BuildOptions):
         html: buildPurchaseHtml(p, opts),
         summary: summarisePurchase(p, ref),
         party: { name: p.seller.type === "company" ? p.seller.signatoryName || p.seller.name : p.seller.name, email: p.seller.email },
+        contact: customerFromParty(p.seller),
         note: p.note,
       },
     };
@@ -55,7 +57,10 @@ function build(docType: DocType, raw: unknown, ref: string, opts: BuildOptions):
     const c = r.data;
     return {
       ok: true,
-      built: { html: buildConfirmationHtml(c, opts), summary: summariseConfirmation(c, ref), party: { name: c.consignor.name, email: c.consignor.email }, note: c.note },
+      built: { html: buildConfirmationHtml(c, opts), summary: summariseConfirmation(c, ref), party: { name: c.consignor.name, email: c.consignor.email },
+        contact: { type: "individual", name: c.consignor.name, signatoryName: "", signatoryRole: "", email: c.consignor.email, phone: "", address: "" },
+        note: c.note,
+      },
     };
   }
   const r = agreementSchema.safeParse(raw);
@@ -67,6 +72,7 @@ function build(docType: DocType, raw: unknown, ref: string, opts: BuildOptions):
       html: buildAgreementHtml(a, opts),
       summary: summarise(a, ref),
       party: { name: a.consignor.type === "company" ? a.consignor.signatoryName || a.consignor.name : a.consignor.name, email: a.consignor.email },
+      contact: customerFromParty(a.consignor),
       note: a.note,
     },
   };
@@ -91,7 +97,7 @@ export async function createDocument(_prev: CreateState, formData: FormData): Pr
   const presigned = env.presign();
   const result = build(docType, raw, ref, { ref, companySigner: signer, presignedOn: presigned ? new Date() : undefined });
   if (!result.ok) return { errors: result.errors, formError: "Please check the highlighted fields." };
-  const { html, party, note } = result.built;
+  const { html, party, contact, note } = result.built;
   const summary: DocSummary = { ...result.built.summary, ...(presigned ? { presigned: "yes" } : {}) };
 
   let created;
@@ -104,6 +110,7 @@ export async function createDocument(_prev: CreateState, formData: FormData): Pr
       ref,
       summary,
       party,
+      contact,
       company: { name: signer.name, email: signer.email },
       presigned,
     });

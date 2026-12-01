@@ -3,6 +3,7 @@ import Link from "next/link";
 import { env } from "@/lib/env.ts";
 import { isDocType, type DocType } from "@/lib/brand.ts";
 import { listAgreements, partySigner, readSummary } from "@/lib/docuseal.ts";
+import { listCustomers } from "@/lib/customers.ts";
 import { NewAgreementForm } from "./NewAgreementForm.tsx";
 import { NewPurchaseForm } from "./NewPurchaseForm.tsx";
 import { NewConfirmationForm, type SignedConsignment } from "./NewConfirmationForm.tsx";
@@ -38,6 +39,7 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
   const signer = env.companySigner();
   const s = { name: signer.name, title: signer.title };
   const current = CHOICES.find((c) => c.type === type)!;
+  const customers = await listCustomers();
 
   return (
     <>
@@ -55,11 +57,11 @@ export default async function NewDocumentPage({ searchParams }: { searchParams: 
         </p>
       </div>
       {type === "purchase" ? (
-        <NewPurchaseForm key="purchase" signer={s} />
+        <NewPurchaseForm key="purchase" signer={s} customers={customers} />
       ) : type === "confirmation" ? (
-        <NewConfirmationForm key="confirmation" signer={s} consignments={await signedConsignments()} />
+        <NewConfirmationForm key="confirmation" signer={s} consignments={await signedConsignments()} customers={customers} />
       ) : (
-        <NewAgreementForm key="consignment" signer={s} />
+        <NewAgreementForm key="consignment" signer={s} customers={customers} />
       )}
     </>
   );

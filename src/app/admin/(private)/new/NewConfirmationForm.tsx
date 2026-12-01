@@ -4,7 +4,7 @@ import { useActionState, useMemo, useState } from "react";
 import { buildConfirmationHtml, confirmationSchema } from "@/lib/confirmation.ts";
 import { formatMoney, type CompanySigner } from "@/lib/document.ts";
 import { createDocument, type CreateState } from "../actions.ts";
-import { fieldRenderer, PreviewAndActions, useFieldErrors } from "./formKit.tsx";
+import { CustomerPicker, fieldRenderer, PreviewAndActions, useFieldErrors, type CustomerOption } from "./formKit.tsx";
 
 export type SignedConsignment = { ref: string; name: string; email: string; watch: string };
 
@@ -20,7 +20,7 @@ function todayISO(): string {
   return new Date().toLocaleDateString("en-CA", { timeZone: "Europe/London" });
 }
 
-export function NewConfirmationForm({ signer, consignments }: { signer: CompanySigner; consignments: SignedConsignment[] }) {
+export function NewConfirmationForm({ signer, consignments, customers = [] }: { signer: CompanySigner; consignments: SignedConsignment[]; customers?: CustomerOption[] }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createDocument, {});
   const [picked, setPicked] = useState("");
   const [consignor, setConsignor] = useState({ name: "", email: "" });
@@ -77,6 +77,7 @@ export function NewConfirmationForm({ signer, consignments }: { signer: CompanyS
             </select>
           </div>
         )}
+        {consignments.length === 0 && <CustomerPicker customers={customers} onPick={(c) => setConsignor({ name: c.name, email: c.email })} />}
         <div className="grid-3">
           {F({ k: "consignor.name", label: "Consignor name", children: <input value={consignor.name} onChange={(e) => setConsignor({ ...consignor, name: e.target.value })} /> })}
           {F({ k: "consignor.email", label: "Email", children: <input type="email" value={consignor.email} onChange={(e) => setConsignor({ ...consignor, email: e.target.value })} /> })}

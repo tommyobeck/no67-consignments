@@ -1,6 +1,6 @@
 "use client";
 
-import { cloneElement, useMemo } from "react";
+import { cloneElement, useMemo, useState } from "react";
 
 type Check = { success: true } | { success: false; error: { issues: { path: PropertyKey[]; message: string }[] } };
 
@@ -121,5 +121,70 @@ export function PreviewAndActions({
         </button>
       </div>
     </>
+  );
+}
+
+export type CustomerOption = {
+  type: "individual" | "company";
+  name: string;
+  signatoryName: string;
+  signatoryRole: string;
+  email: string;
+  phone: string;
+  address: string;
+};
+
+/** Type a name or email to pick someone you've sent documents to before. Picking fills their details in. */
+export function CustomerPicker({ customers, onPick }: { customers: CustomerOption[]; onPick: (c: CustomerOption) => void }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const q = query.trim().toLowerCase();
+  const matches = q
+    ? customers.filter((c) => c.name.toLowerCase().includes(q) || c.email.includes(q) || c.signatoryName.toLowerCase().includes(q)).slice(0, 8)
+    : [];
+  if (customers.length === 0) return null;
+  return (
+    <div className="field customer-picker">
+      <label htmlFor="customer-search">Existing customer (optional)</label>
+      <input
+        id="customer-search"
+        type="search"
+        autoComplete="off"
+        placeholder="Start typing a name or email"
+        value={query}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 150)}
+        aria-controls="customer-results"
+        aria-expanded={open && matches.length > 0}
+        role="combobox"
+      />
+      {open && matches.length > 0 && (
+        <ul id="customer-results" className="picker-results" role="listbox">
+          {matches.map((c) => (
+            <li key={c.email} role="option" aria-selected="false">
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onPick(c);
+                  setQuery(`${c.name} · ${c.email}`);
+                  setOpen(false);
+                }}
+              >
+                <strong>{c.name}</strong>
+                <span>
+                  {c.email}
+                  {c.type === "company" && c.signatoryName ? ` · ${c.signatoryName}` : ""}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

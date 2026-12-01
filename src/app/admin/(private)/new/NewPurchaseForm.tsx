@@ -4,12 +4,12 @@ import { useActionState, useMemo, useState } from "react";
 import { buildPurchaseHtml, purchaseSchema } from "@/lib/purchase.ts";
 import { formatMoney, type CompanySigner } from "@/lib/document.ts";
 import { createDocument, type CreateState } from "../actions.ts";
-import { emptyParty, fieldRenderer, PartyFields, PreviewAndActions, useFieldErrors, type PartyDraft } from "./formKit.tsx";
+import { CustomerPicker, emptyParty, fieldRenderer, PartyFields, PreviewAndActions, useFieldErrors, type CustomerOption, type PartyDraft } from "./formKit.tsx";
 
 type ItemDraft = { make: string; model: string; reference: string; serial: string; year: string; accessories: string; note: string; price: string };
 const emptyItem = (): ItemDraft => ({ make: "", model: "", reference: "", serial: "", year: "", accessories: "", note: "", price: "" });
 
-export function NewPurchaseForm({ signer }: { signer: CompanySigner }) {
+export function NewPurchaseForm({ signer, customers = [] }: { signer: CompanySigner; customers?: CustomerOption[] }) {
   const [state, action, pending] = useActionState<CreateState, FormData>(createDocument, {});
   const [ptype, setPtype] = useState<"individual" | "company">("individual");
   const [seller, setSeller] = useState<PartyDraft>(emptyParty());
@@ -53,6 +53,13 @@ export function NewPurchaseForm({ signer }: { signer: CompanySigner }) {
 
       <section className="form-section">
         <h2 className="section-title">1. Seller</h2>
+        <CustomerPicker
+          customers={customers}
+          onPick={(c) => {
+            setPtype(c.type);
+            setSeller({ name: c.name, signatoryName: c.signatoryName, signatoryRole: c.signatoryRole, email: c.email, phone: c.phone, address: c.address });
+          }}
+        />
         <PartyFields prefix="seller" type={ptype} setType={setPtype} value={seller} setValue={setSeller} F={F} />
       </section>
 
